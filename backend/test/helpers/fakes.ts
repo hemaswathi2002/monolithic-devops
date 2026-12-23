@@ -1,15 +1,13 @@
-import { loadEnv } from '../../src/config/env.js';
 import type { AppDeps } from '../../src/app.js';
 import type { DbPool } from '../../src/shared/db/pool.js';
 import { createLogger } from '../../src/shared/logger.js';
 import type { RedisClient } from '../../src/shared/redis/client.js';
+import { testEnv } from './env.js';
 
 /** App dependencies with in-memory fakes, for unit tests that must not touch real services. */
 export function fakeDeps(options: { dbUp?: boolean; redisUp?: boolean } = {}): AppDeps {
   const { dbUp = true, redisUp = true } = options;
-  const env = loadEnv({
-    NODE_ENV: 'test',
-    LOG_LEVEL: 'silent',
+  const env = testEnv({
     DATABASE_URL: 'postgres://fake:fake@127.0.0.1:1/fake',
     REDIS_URL: 'redis://127.0.0.1:1/0',
   });

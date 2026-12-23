@@ -1,7 +1,7 @@
 import { loadEnv } from '../src/config/env.js';
 import { createPool } from '../src/shared/db/pool.js';
 import { createLogger } from '../src/shared/logger.js';
-import { seeds } from './registry.js';
+import { buildSeeds } from './registry.js';
 import { runSeeds } from './runner.js';
 
 const env = loadEnv();
@@ -15,7 +15,7 @@ if (env.NODE_ENV === 'production') {
 const pool = createPool({ connectionString: env.DATABASE_URL, max: 1, logger, applicationName: 'shopsphere-seed' });
 
 try {
-  const completed = await runSeeds(pool, seeds, logger);
+  const completed = await runSeeds(pool, buildSeeds(env), logger);
   logger.info({ count: completed.length }, 'seeding complete');
 } catch (err) {
   logger.error({ err }, 'seeding failed');

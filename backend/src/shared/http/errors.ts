@@ -28,6 +28,7 @@ export class AppError extends Error {
     readonly code: string,
     message: string,
     readonly details?: unknown,
+    readonly headers?: Readonly<Record<string, string>>,
   ) {
     super(message);
   }
@@ -48,6 +49,7 @@ export function registerErrorHandling(app: FastifyInstance): void {
     }
 
     if (err instanceof AppError) {
+      if (err.headers) void reply.headers(err.headers);
       return reply.code(err.statusCode).send(body(err.code, err.message, request.id, err.details));
     }
 

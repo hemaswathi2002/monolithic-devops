@@ -16,6 +16,26 @@ const EnvSchema = z.object({
 
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
 
+  /** HMAC key for access JWTs. Generate with: openssl rand -base64 48 */
+  JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3_600).default(900), // 15 minutes
+  REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(3_600).max(2_592_000).default(604_800), // 7 days
+
+  /**
+   * Secure cookies need HTTPS. Default: on in production, off for http://localhost.
+   * Set COOKIE_SECURE=true explicitly when running a non-production env behind HTTPS.
+   */
+  COOKIE_SECURE: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value === 'true')),
+
+  /** Development seed accounts (see seed/identity.ts). Passwords are never hardcoded. */
+  SEED_ADMIN_EMAIL: z.string().optional(),
+  SEED_ADMIN_PASSWORD: z.string().optional(),
+  SEED_CUSTOMER_EMAIL: z.string().optional(),
+  SEED_CUSTOMER_PASSWORD: z.string().optional(),
+
   /** Comma-separated list of allowed browser origins. */
   CORS_ORIGINS: z
     .string()

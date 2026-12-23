@@ -539,8 +539,8 @@ Expose the app through a domain or tunnel
 - [ ] Phase 5: SRE, AI assistant, and order split
 - [ ] Phase 6: Chaos labs, capstone, and interview preparation
 
-**Current phase:** Phase 1, Slice 1 (foundation)  
-**Next step:** Slice 2, identity (register, login, access/refresh tokens, addresses)
+**Current phase:** Phase 1, Slice 2 (identity) done  
+**Next step:** Slice 3, catalog (categories, products, search, filters, cache, seed data)
 
 ## Local Development
 
@@ -559,6 +559,15 @@ docker compose up --build   # postgres, redis, backend, and frontend with hot re
 | http://localhost:3000/docs | OpenAPI / Swagger UI |
 
 If a host port is already taken, change `BACKEND_PORT`, `FRONTEND_PORT`, `POSTGRES_HOST_PORT` or `REDIS_HOST_PORT` in `.env`, and keep `CORS_ORIGINS` matched to the frontend port. Swagger UI is also available through the frontend at `/docs`. After changing `package.json`, rebuild with `docker compose up --build -V` so the container's `node_modules` volume is refreshed.
+
+### Try the account features (Slice 2)
+
+1. Open the frontend and choose **Create account**, or sign in with a seeded demo account. Its email and password are the `SEED_*` values in your `.env` (defaults: `admin@shopsphere.local` and `customer@shopsphere.local`; the passwords are whatever you set).
+2. **Account** shows your profile and lets you rename yourself. **Addresses** lets you add, edit, delete, and choose a default address (up to 10).
+3. Reload the page: you stay signed in, because the browser restores the session from the `httpOnly` refresh cookie.
+4. **Sign out** revokes the session on the server.
+
+How sessions work: the access token (15 minutes) is kept only in browser memory. The refresh token (7 days) is an `httpOnly`, `SameSite=Lax` cookie limited to `/api/v1/auth`, and it is replaced on every use. If an old refresh token is ever presented again, the server treats it as stolen and revokes that whole session. Login is limited to 5 failed attempts per 15 minutes per email and IP (counted in Redis; if Redis is down, login keeps working).
 
 The backend runs migrations and seed data on startup. Useful commands:
 

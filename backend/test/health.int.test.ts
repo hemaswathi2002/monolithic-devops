@@ -1,16 +1,16 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
-import { loadEnv } from '../src/config/env.js';
 import type { DbPool } from '../src/shared/db/pool.js';
 import { createLogger } from '../src/shared/logger.js';
 import { createRedis, type RedisClient } from '../src/shared/redis/client.js';
+import { testEnv } from './helpers/env.js';
 import { createTestPool, createTestRedis, integrationUrls } from './helpers/integration.js';
 
 /** Readiness against the real dependencies from docker-compose. */
 describe('GET /api/v1/health/ready (real PostgreSQL + Redis)', () => {
   const urls = integrationUrls();
-  const env = loadEnv({ NODE_ENV: 'test', LOG_LEVEL: 'silent', DATABASE_URL: urls.databaseUrl, REDIS_URL: urls.redisUrl });
+  const env = testEnv({ DATABASE_URL: urls.databaseUrl, REDIS_URL: urls.redisUrl });
   const logger = createLogger(env);
 
   let db: DbPool;
