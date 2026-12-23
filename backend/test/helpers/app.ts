@@ -4,6 +4,7 @@ import type { Env } from '../../src/config/env.js';
 import type { DbPool } from '../../src/shared/db/pool.js';
 import { runMigrations } from '../../src/shared/db/migrator.js';
 import { MIGRATIONS_DIR } from '../../src/shared/db/paths.js';
+import { ALL_SCHEMAS } from '../../src/shared/db/schemas.js';
 import { createLogger } from '../../src/shared/logger.js';
 import type { RedisClient } from '../../src/shared/redis/client.js';
 import { testEnv } from './env.js';
@@ -36,9 +37,11 @@ export async function createTestContext(envOverrides: Record<string, string | un
     redis,
     env,
     reset: async () => {
-      await db.query(
-        'TRUNCATE identity.refresh_tokens, identity.addresses, identity.users RESTART IDENTITY CASCADE',
+      const { rows } = await db.query<{ t: string }>(
+        "SELECT format('%I.%I', schemaname, tablename) AS t FROM pg_tables WHERE schemaname = ANY($1::text[])",
+        [ALL_SCHEMAS],
       );
+      if (rows.length > 0) await db.query(`TRUNCATE ${rows.map((r) => r.t).join(', ')} RESTART IDENTITY CASCADE`);
       await redis.flushdb();
     },
     close: async () => {

@@ -1,4 +1,4 @@
-import fastifyCookie from '@fastify/cookie';
+﻿import fastifyCookie from '@fastify/cookie';
 import fastifyCors from '@fastify/cors';
 import fastifyHelmet from '@fastify/helmet';
 import fastifySwagger from '@fastify/swagger';
@@ -12,11 +12,8 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import type { Env } from './config/env.js';
-import { createIdentityModule } from './modules/identity/index.js';
+import { composeModules } from './compose.js';
 import { healthRoutes } from './platform/health/health.routes.js';
-import { createAuthHooks } from './shared/auth/hooks.js';
-import { AccessTokenService } from './shared/auth/jwt.js';
-import { RateLimiter } from './shared/redis/rate-limiter.js';
 import { HealthService } from './platform/health/health.service.js';
 import { pingDatabase, type DbPool } from './shared/db/pool.js';
 import { registerErrorHandling } from './shared/http/errors.js';
@@ -94,20 +91,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   registerErrorHandling(app);
 
-  const accessTokens = new AccessTokenService(deps.env.JWT_ACCESS_SECRET, deps.env.ACCESS_TOKEN_TTL_SECONDS);
-  const authHooks = createAuthHooks(accessTokens);
-  const limiter = new RateLimiter(deps.redis, deps.logger);
-
-  const identity = createIdentityModule({
-    db: deps.db,
-    tokens: accessTokens,
-    auth: authHooks,
-    limiter,
-    logger: deps.logger,
-    refreshTtlSeconds: deps.env.REFRESH_TOKEN_TTL_SECONDS,
-    cookieSecure: deps.env.COOKIE_SECURE ?? deps.env.NODE_ENV === 'production',
-  });
-  await app.register(identity.routes, { prefix: API_PREFIX });
+  await composeModules(app, { env: deps.env, logger: deps.logger, db: deps.db, redis: deps.redis, prefix: API_PREFIX });
 
   const healthService = new HealthService(
     [
