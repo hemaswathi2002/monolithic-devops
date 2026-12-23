@@ -11,7 +11,7 @@ import { CouponService, type CouponPublicApi } from './coupon.service.js';
 /** Public surface of the cart module (cart, wishlist and coupons). */
 export type { CartPublicApi, PurchasedItem } from './cart.service.js';
 export type { CouponPublicApi, CouponDto, CreateCouponBody, UpdateCouponBody } from './coupon.service.js';
-export { CouponSchema, CreateCouponBodySchema, UpdateCouponBodySchema } from './coupon.service.js';
+export { CouponSchema, CouponService, CreateCouponBodySchema, UpdateCouponBodySchema } from './coupon.service.js';
 export type { CartView } from './cart.schemas.js';
 
 export interface CartModuleDeps {

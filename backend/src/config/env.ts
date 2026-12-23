@@ -30,6 +30,18 @@ const EnvSchema = z.object({
     .optional()
     .transform((value) => (value === undefined ? undefined : value === 'true')),
 
+  /** HMAC key shared with the (simulated) payment provider to sign webhooks. Generate with: openssl rand -base64 48 */
+  PAYMENT_WEBHOOK_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  /** How long checkout holds stock for payment. */
+  RESERVATION_TTL_SECONDS: z.coerce.number().int().min(5).max(86_400).default(600),
+  /** Days after delivery during which a return can be requested. */
+  RETURN_WINDOW_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  /** Run background jobs (reservation expiry, outbox dispatch) inside the API process. */
+  JOBS_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+
   /** Sign-ups allowed per client IP per hour. */
   REGISTER_MAX_PER_IP_PER_HOUR: z.coerce.number().int().min(1).max(100_000).default(20),
 

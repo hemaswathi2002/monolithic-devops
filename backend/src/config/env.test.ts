@@ -5,6 +5,7 @@ const valid = {
   DATABASE_URL: 'postgres://app:s3cret-value@localhost:5432/shopsphere',
   REDIS_URL: 'redis://localhost:6379/0',
   JWT_ACCESS_SECRET: 'x'.repeat(32),
+  PAYMENT_WEBHOOK_SECRET: 'y'.repeat(32),
 };
 
 describe('loadEnv', () => {

@@ -1,4 +1,5 @@
 import { buildApp } from './app.js';
+import { startBackgroundJobs } from './compose.js';
 import { loadEnv } from './config/env.js';
 import { createPool } from './shared/db/pool.js';
 import { createLogger } from './shared/logger.js';
@@ -9,6 +10,8 @@ const logger = createLogger(env);
 const db = createPool({ connectionString: env.DATABASE_URL, max: env.DATABASE_POOL_MAX, logger });
 const redis = createRedis(env.REDIS_URL, logger);
 const app = await buildApp({ env, logger, db, redis });
+// Reservation expiry, notification dispatch, cleanup. Safe to run on several instances at once.
+const stopJobs = env.JOBS_ENABLED ? startBackgroundJobs(app.modules, { logger, redis }) : () => undefined;
 
 /**
  * Graceful shutdown (SIGTERM comes from `docker compose stop` and later from Kubernetes):
@@ -25,6 +28,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   }, 10_000);
   forceExit.unref();
   try {
+    stopJobs();
     await app.close();
     await Promise.allSettled([db.end(), redis.quit()]);
     logger.info('shutdown complete');
