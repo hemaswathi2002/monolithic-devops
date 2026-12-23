@@ -30,6 +30,9 @@ const EnvSchema = z.object({
     .optional()
     .transform((value) => (value === undefined ? undefined : value === 'true')),
 
+  /** Sign-ups allowed per client IP per hour. */
+  REGISTER_MAX_PER_IP_PER_HOUR: z.coerce.number().int().min(1).max(100_000).default(20),
+
   /** Development seed accounts (see seed/identity.ts). Passwords are never hardcoded. */
   SEED_ADMIN_EMAIL: z.string().optional(),
   SEED_ADMIN_PASSWORD: z.string().optional(),

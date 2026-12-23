@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Env } from './config/env.js';
+import { createCartModule, type CartModule } from './modules/cart/index.js';
 import { createCatalogModule, type CatalogModule } from './modules/catalog/index.js';
 import { createIdentityModule, type IdentityModule } from './modules/identity/index.js';
 import { createInventoryModule, type InventoryModule } from './modules/inventory/index.js';
@@ -25,6 +26,7 @@ export interface AppModules {
   identity: IdentityModule;
   catalog: CatalogModule;
   inventory: InventoryModule;
+  cart: CartModule;
 }
 
 declare module 'fastify' {
@@ -51,15 +53,19 @@ export async function composeModules(app: FastifyInstance, deps: ComposeDeps): P
     limiter,
     logger,
     refreshTtlSeconds: env.REFRESH_TOKEN_TTL_SECONDS,
+    registerMaxPerIpPerHour: env.REGISTER_MAX_PER_IP_PER_HOUR,
     cookieSecure: env.COOKIE_SECURE ?? env.NODE_ENV === 'production',
   });
   const inventory = createInventoryModule({ db, logger });
   const catalog = createCatalogModule({ db, redis, logger, availability: (ids) => inventory.api.getAvailability(ids) });
 
+  const cart = createCartModule({ db, auth, catalog: catalog.api, inventory: inventory.api });
+
   await app.register(identity.routes, { prefix });
   await app.register(catalog.routes, { prefix });
+  await app.register(cart.routes, { prefix });
 
-  const modules: AppModules = { auth, identity, catalog, inventory };
+  const modules: AppModules = { auth, identity, catalog, inventory, cart };
   app.decorate('modules', modules);
   return modules;
 }

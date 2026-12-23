@@ -19,6 +19,7 @@ import type {
 export interface ProductSnapshot {
   id: string;
   sku: string;
+  slug: string;
   name: string;
   pricePaise: number;
   imageUrl: string | null;
@@ -137,7 +138,7 @@ export class CatalogService implements CatalogPublicApi {
 
   async getProductsByIds(ids: readonly string[]): Promise<ProductSnapshot[]> {
     const rows = await this.deps.repo.findProductsByIds(ids);
-    return rows.map((r) => ({ id: r.id, sku: r.sku, name: r.name, pricePaise: r.pricePaise, imageUrl: r.imageUrl, isActive: r.isActive }));
+    return rows.map((r) => ({ id: r.id, sku: r.sku, slug: r.slug, name: r.name, pricePaise: r.pricePaise, imageUrl: r.imageUrl, isActive: r.isActive }));
   }
 
   // --- admin writes (called by the admin module, which records the audit trail) ----

@@ -1,4 +1,4 @@
-﻿import type { FastifyReply } from 'fastify';
+import type { FastifyReply } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { authOf, type AuthHooks } from '../../shared/auth/hooks.js';

@@ -21,7 +21,6 @@ import { generateRefreshToken, hashRefreshToken } from './refresh-token.js';
 export const MAX_ADDRESSES_PER_USER = 10;
 export const LOGIN_MAX_FAILURES = 5;
 export const LOGIN_WINDOW_SECONDS = 15 * 60;
-export const REGISTER_MAX_PER_IP = 20;
 export const REGISTER_WINDOW_SECONDS = 60 * 60;
 
 export interface ClientContext {
@@ -52,6 +51,7 @@ export interface IdentityServiceDeps {
   tokens: AccessTokenService;
   limiter: RateLimiter;
   refreshTtlSeconds: number;
+  registerMaxPerIpPerHour: number;
   logger: Logger;
 }
 
@@ -88,7 +88,7 @@ export class IdentityService implements IdentityPublicApi {
 
   async register(input: RegisterBody, client: ClientContext): Promise<Session> {
     const key = `rl:register:${client.ip}`;
-    const state = await this.deps.limiter.check(key, REGISTER_MAX_PER_IP);
+    const state = await this.deps.limiter.check(key, this.deps.registerMaxPerIpPerHour);
     if (state.blocked) throw this.tooManyRequests(state.retryAfterSeconds);
     await this.deps.limiter.record(key, REGISTER_WINDOW_SECONDS);
 

@@ -1,4 +1,4 @@
-﻿import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   bearer,
   createTestContext,
@@ -207,6 +207,7 @@ describe('addresses: isolation between users (no IDOR)', () => {
       limiter: new RateLimiter(t.redis),
       logger: createLogger(t.env),
       refreshTtlSeconds: 3600,
+      registerMaxPerIpPerHour: 1000,
       cookieSecure: false,
     });
 

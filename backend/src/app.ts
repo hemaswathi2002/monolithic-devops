@@ -1,4 +1,4 @@
-﻿import fastifyCookie from '@fastify/cookie';
+import fastifyCookie from '@fastify/cookie';
 import fastifyCors from '@fastify/cors';
 import fastifyHelmet from '@fastify/helmet';
 import fastifySwagger from '@fastify/swagger';

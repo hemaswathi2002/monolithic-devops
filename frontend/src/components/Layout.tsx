@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { logout } from '../auth/session';
 import { useSession } from '../auth/useSession';
+import { useCart } from '../cart/useCart';
 
 export function Layout() {
   const session = useSession();
+  const { cart } = useCart();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -29,16 +31,19 @@ export function Layout() {
             <NavLink to="/" end>
               Home
             </NavLink>
+            <NavLink to="/products">Shop</NavLink>
             {session.status === 'authenticated' && (
               <>
-                <NavLink to="/account" end>
-                  Account
-                </NavLink>
-                <NavLink to="/account/addresses">Addresses</NavLink>
+                <NavLink to="/wishlist">Saved</NavLink>
+                <NavLink to="/orders">Orders</NavLink>
+                <NavLink to="/account">Account</NavLink>
               </>
             )}
           </nav>
           <div className="auth-area">
+            <NavLink to="/cart" className="cart-link" aria-label={`Cart, ${cart?.itemCount ?? 0} items`}>
+              Cart{(cart?.itemCount ?? 0) > 0 && <span className="badge">{cart?.itemCount}</span>}
+            </NavLink>
             {session.status === 'loading' && <span className="muted small">…</span>}
             {session.status === 'anonymous' && (
               <>

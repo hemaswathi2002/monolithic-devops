@@ -23,6 +23,7 @@ export interface IdentityModuleDeps {
   limiter: RateLimiter;
   logger: Logger;
   refreshTtlSeconds: number;
+  registerMaxPerIpPerHour: number;
   cookieSecure: boolean;
 }
 
@@ -40,6 +41,7 @@ export function createIdentityModule(deps: IdentityModuleDeps): IdentityModule {
     tokens: deps.tokens,
     limiter: deps.limiter,
     refreshTtlSeconds: deps.refreshTtlSeconds,
+    registerMaxPerIpPerHour: deps.registerMaxPerIpPerHour,
     logger: deps.logger,
   });
 

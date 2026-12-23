@@ -1,4 +1,4 @@
-﻿import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   bearer,
   createTestContext,
@@ -108,6 +108,21 @@ describe('POST /auth/register', () => {
     const res = await post('/auth/register', { email: uniqueEmail(), password: STRONG_PASSWORD, fullName: 'Ok Name', ...override });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('limits sign-ups per IP per hour (REGISTER_MAX_PER_IP_PER_HOUR)', async () => {
+    const limited = await createTestContext({ REGISTER_MAX_PER_IP_PER_HOUR: '2' });
+    try {
+      const attempt = () =>
+        limited.app.inject({ method: 'POST', url: '/api/v1/auth/register', payload: { email: uniqueEmail(), password: STRONG_PASSWORD, fullName: 'Spam Bot' } });
+      expect((await attempt()).statusCode).toBe(201);
+      expect((await attempt()).statusCode).toBe(201);
+      const blocked = await attempt();
+      expect(blocked.statusCode).toBe(429);
+      expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+    } finally {
+      await limited.close();
+    }
   });
 
   it('returns 400 for a missing body', async () => {

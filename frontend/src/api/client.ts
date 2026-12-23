@@ -63,12 +63,14 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Send the access token, and on a 401 refresh the session once and retry. */
   auth?: boolean;
+  /** Extra request headers (e.g. X-Cart-Token for guest carts). */
+  headers?: Record<string, string>;
   /** Return the parsed body even for these non-2xx statuses (e.g. 503 from /health/ready). */
   acceptStatuses?: readonly number[];
 }
 
 function send(path: string, options: RequestOptions, token: string | null): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 

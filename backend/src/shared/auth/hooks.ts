@@ -24,6 +24,12 @@ export interface AuthHooks {
    * before any body is parsed or validated.
    */
   authenticate: AuthHook;
+  /**
+   * For routes that work for guests and signed-in users. No Authorization header: continue as a guest.
+   * A header that is present but invalid is still a 401, so an expired token is never silently
+   * treated as a guest (the client must refresh instead).
+   */
+  authenticateOptional: AuthHook;
   /** Like `authenticate`, and also requires the given role. */
   requireRole: (role: Role) => AuthHook;
 }
@@ -39,6 +45,11 @@ export function createAuthHooks(tokens: AccessTokenService): AuthHooks {
     request.auth = ctx;
   };
 
+  const authenticateOptional: AuthHook = async (request) => {
+    if (request.headers.authorization === undefined) return;
+    await authenticate(request);
+  };
+
   const requireRole =
     (role: Role): AuthHook =>
     async (request) => {
@@ -46,5 +57,5 @@ export function createAuthHooks(tokens: AccessTokenService): AuthHooks {
       if (request.auth?.role !== role) throw new AppError(403, 'FORBIDDEN', 'You do not have access to this resource');
     };
 
-  return { authenticate, requireRole };
+  return { authenticate, authenticateOptional, requireRole };
 }

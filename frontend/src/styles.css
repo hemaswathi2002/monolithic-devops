@@ -317,3 +317,35 @@ address {
 .dot.down {
   background: #dc2626;
 }
+
+/* Shop */
+.filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin: 0.75rem 0; }
+.filters input[type='search'], .filters input:not(.narrow-input) { flex: 1; min-width: 180px; padding: 0.5rem 0.7rem; border: 1px solid #c8ccd2; border-radius: 6px; font: inherit; }
+.filters select, .narrow-input { padding: 0.4rem 0.5rem; border: 1px solid #c8ccd2; border-radius: 6px; font: inherit; background: #fff; }
+.narrow-input { width: 5.5rem; }
+.product-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; }
+.product-card { margin: 0; display: flex; flex-direction: column; gap: 0.25rem; padding: 0.9rem; }
+.product-link { text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 0.5rem; }
+.product-img { width: 100%; border-radius: 6px; object-fit: cover; }
+.product-img.card { aspect-ratio: 4 / 3; }
+.product-img.large { aspect-ratio: 1; max-width: 380px; }
+.product-img.placeholder { display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 700; color: #475569; }
+.cart-line .product-img { width: 84px; flex: none; aspect-ratio: 1; font-size: 1.2rem; }
+.price { font-weight: 700; }
+.price.big { font-size: 1.5rem; margin: 0.25rem 0; }
+.stock { font-size: 0.85rem; font-weight: 600; }
+.stock.ok { color: var(--ok); }
+.stock.low { color: #b45309; }
+.stock.out { color: var(--danger); }
+.product-detail { display: grid; grid-template-columns: minmax(0, 380px) 1fr; gap: 2rem; align-items: start; }
+@media (max-width: 700px) { .product-detail { grid-template-columns: 1fr; } }
+.pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1.5rem 0; }
+
+/* Cart */
+.cart-lines { list-style: none; padding: 0; margin: 0; }
+.cart-line { display: flex; gap: 1rem; align-items: center; margin-top: 0.75rem; }
+.grow { flex: 1; }
+.totals { display: grid; grid-template-columns: 1fr max-content; gap: 0.35rem 1.5rem; margin: 0 0 0.75rem; }
+.totals dt, .totals dd { margin: 0; }
+.totals dd { text-align: right; }
+.cart-link .badge { margin-left: 0.3rem; background: var(--primary); color: #fff; }

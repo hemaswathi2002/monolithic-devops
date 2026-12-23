@@ -10,6 +10,7 @@ export function testEnv(overrides: Record<string, string | undefined> = {}): Env
     DATABASE_URL: process.env.DATABASE_URL_TEST ?? 'postgres://fake:fake@127.0.0.1:1/fake',
     REDIS_URL: process.env.REDIS_URL_TEST ?? 'redis://127.0.0.1:1/0',
     JWT_ACCESS_SECRET: TEST_JWT_SECRET,
+    REGISTER_MAX_PER_IP_PER_HOUR: '100000', // tests create many users from one IP
     ...overrides,
   });
 }

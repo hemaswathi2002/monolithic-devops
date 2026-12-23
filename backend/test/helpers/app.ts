@@ -1,4 +1,4 @@
-﻿import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { buildApp } from '../../src/app.js';
 import type { Env } from '../../src/config/env.js';
 import type { DbPool } from '../../src/shared/db/pool.js';
