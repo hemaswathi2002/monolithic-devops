@@ -1,0 +1,16 @@
+# Development image only: source is bind-mounted and hot-reloaded.
+# The hardened multi-stage production image comes in Phase 2 (`npm run build` -> `npm start`).
+FROM node:24-alpine
+
+WORKDIR /app
+RUN chown node:node /app
+USER node
+
+# Install dependencies first so this layer is cached until the lockfile changes.
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci
+
+COPY --chown=node:node . .
+
+EXPOSE 3000
+CMD ["npm", "run", "dev:docker"]
