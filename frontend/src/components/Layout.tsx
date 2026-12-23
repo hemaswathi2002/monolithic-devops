@@ -37,6 +37,7 @@ export function Layout() {
                 <NavLink to="/wishlist">Saved</NavLink>
                 <NavLink to="/orders">Orders</NavLink>
                 <NavLink to="/account">Account</NavLink>
+                {session.user.role === 'admin' && <NavLink to="/admin">Admin</NavLink>}
               </>
             )}
           </nav>

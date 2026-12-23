@@ -539,8 +539,8 @@ Expose the app through a domain or tunnel
 - [ ] Phase 5: SRE, AI assistant, and order split
 - [ ] Phase 6: Chaos labs, capstone, and interview preparation
 
-**Current phase:** Phase 1, Slice 2 (identity) done  
-**Next step:** Slice 3, catalog (categories, products, search, filters, cache, seed data)
+**Current phase:** Phase 1 (application) is fully built and its automated tests pass. It is waiting for your manual review: walk through [docs/manual-test-checklist.md](docs/manual-test-checklist.md), then tick the Phase 1 box above.  
+**Next step:** Phase 2 (server hardening, production Dockerfiles, reverse proxy, backup and restore). Not started on purpose.
 
 ## Local Development
 
@@ -560,12 +560,46 @@ docker compose up --build   # postgres, redis, backend, and frontend with hot re
 
 If a host port is already taken, change `BACKEND_PORT`, `FRONTEND_PORT`, `POSTGRES_HOST_PORT` or `REDIS_HOST_PORT` in `.env`, and keep `CORS_ORIGINS` matched to the frontend port. Swagger UI is also available through the frontend at `/docs`. After changing `package.json`, rebuild with `docker compose up --build -V` so the container's `node_modules` volume is refreshed.
 
-### Try the account features (Slice 2)
+### What you can do (Phase 1)
 
-1. Open the frontend and choose **Create account**, or sign in with a seeded demo account. Its email and password are the `SEED_*` values in your `.env` (defaults: `admin@shopsphere.local` and `customer@shopsphere.local`; the passwords are whatever you set).
-2. **Account** shows your profile and lets you rename yourself. **Addresses** lets you add, edit, delete, and choose a default address (up to 10).
-3. Reload the page: you stay signed in, because the browser restores the session from the `httpOnly` refresh cookie.
-4. **Sign out** revokes the session on the server.
+Sign in with a seeded demo account (the `SEED_*` values in your `.env`; defaults `admin@shopsphere.local` and `customer@shopsphere.local`, passwords as you set them), or create an account.
+
+| Area | Customer | Admin |
+| --- | --- | --- |
+| Shop | Browse, search, filter by category and price, sort, product pages with live stock | Manage products (create, change price, hide), categories |
+| Cart | Guest or signed-in cart, quantities, coupons, a wishlist; a guest cart merges when you sign in | Manage coupons (percent or fixed, limits, expiry) |
+| Checkout | Pick an address, place the order (stock held for 10 minutes), pay on a simulated payment page | Adjust stock with a reason |
+| Orders | Track status, cancel before shipping, request a return within 7 days of delivery | Move orders through packed, shipped, delivered; approve or reject returns, refund |
+| Trust | Prices and totals are always calculated by the server | Audit log of every price, stock, coupon and status change; notification outbox |
+
+How sessions work: the access token (15 minutes) is kept only in browser memory. The refresh token (7 days) is an `httpOnly`, `SameSite=Lax` cookie limited to `/api/v1/auth`, and it is replaced on every use. If an old refresh token is ever presented again, the server treats it as stolen and revokes that whole session. Login is limited to 5 failed attempts per 15 minutes per email and IP (counted in Redis; if Redis is down, login keeps working).
+
+### API
+
+The complete, always-current contract is the OpenAPI document at `/docs` (Swagger UI) and `/docs/json`. Money is always integer paise.
+
+| Module | Endpoints (under `/api/v1`) |
+| --- | --- |
+| health | `GET /health/live`, `GET /health/ready` |
+| identity | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET/PATCH /me`; `GET/POST /me/addresses`, `PATCH/DELETE /me/addresses/:id` |
+| catalog | `GET /products` (`q`, `category`, `minPrice`, `maxPrice`, `sort`, `page`, `pageSize`), `GET /products/:idOrSlug`, `GET /categories` |
+| cart | `GET /cart`, `POST /cart/items`, `PATCH/DELETE /cart/items/:productId`, `POST/DELETE /cart/coupon`, `POST /cart/merge`; guests send `X-Cart-Token` |
+| wishlist | `GET /wishlist`, `PUT/DELETE /wishlist/:productId` |
+| order | `POST /checkout` (needs an `Idempotency-Key` header), `GET /orders`, `GET /orders/:id`, `POST /orders/:id/cancel`, `POST /orders/:id/return` |
+| payment-sim | `GET /payments/:id`, `POST /payment-sim/payments/:id/simulate`, `POST /webhooks/payment` (HMAC-signed, no JWT) |
+| admin | `/admin/products`, `/admin/categories`, `/admin/inventory`, `/admin/coupons`, `/admin/orders` (+ `/:id/status`), `/admin/audit-logs`, `/admin/outbox` |
+
+Design notes: [ADR-001 outbox](docs/architecture/adr-001-outbox-transaction.md) and [ADR-002 checkout with compensation](docs/architecture/adr-002-checkout-compensation.md).
+
+### The three Phase 1 attack-and-fix labs
+
+They run through the real API against real PostgreSQL and Redis: `docker compose exec backend npx vitest run test/labs`.
+
+| Attack | What the test does | Why it holds |
+| --- | --- | --- |
+| **Double checkout** | 10 identical checkout requests at once, then a late retry; 5 simultaneous payments | One unique `(user, Idempotency-Key)`; payment webhook events are recorded once |
+| **Last-item race** | 15 customers buy the last unit at the same instant; a 12-customer crowd buys limited stock; a coupon with one use left | One conditional `UPDATE` for stock, a row lock for coupons, CHECK constraints as the last line of defence |
+| **Invalid status jump** | Ship an unpaid order, deliver without shipping, go backwards, revive a closed order, forge a payment | The state machine is data and every change goes through one function; only the signed webhook can mark an order paid |
 
 How sessions work: the access token (15 minutes) is kept only in browser memory. The refresh token (7 days) is an `httpOnly`, `SameSite=Lax` cookie limited to `/api/v1/auth`, and it is replaced on every use. If an old refresh token is ever presented again, the server treats it as stolen and revokes that whole session. Login is limited to 5 failed attempts per 15 minutes per email and IP (counted in Redis; if Redis is down, login keeps working).
 
@@ -574,7 +608,8 @@ The backend runs migrations and seed data on startup. Useful commands:
 ```bash
 docker compose exec backend npm run migrate   # apply pending migrations
 docker compose exec backend npm run seed      # re-run idempotent seeds
-docker compose exec backend npm test          # Vitest (unit + integration)
+docker compose exec backend npm test          # Vitest (unit + integration, about 2 minutes)
+docker compose exec backend npm run test:unit # fast tests only, no database needed
 docker compose exec backend npm run typecheck
 docker compose exec backend npm run lint
 ```

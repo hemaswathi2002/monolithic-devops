@@ -103,3 +103,107 @@ export interface WishlistItem {
   inStock: boolean;
   addedAt: string;
 }
+
+export type OrderStatus =
+  | 'placed' | 'payment_failed' | 'paid' | 'packed' | 'shipped' | 'delivered' | 'cancelled'
+  | 'return_requested' | 'return_approved' | 'return_rejected' | 'returned' | 'refunded';
+
+export interface OrderItem {
+  productId: string;
+  sku: string;
+  name: string;
+  /** Price at the time of purchase, in paise. */
+  unitPricePaise: number;
+  quantity: number;
+  lineTotalPaise: number;
+}
+
+export interface Payment {
+  id: string;
+  orderId: string;
+  amountPaise: number;
+  currency: 'INR';
+  status: 'pending' | 'succeeded' | 'failed' | 'cancelled' | 'refunded';
+  refundedPaise: number;
+  createdAt: string;
+}
+
+export interface OrderSummary {
+  id: string;
+  userId: string;
+  status: OrderStatus;
+  subtotalPaise: number;
+  discountPaise: number;
+  totalPaise: number;
+  currency: 'INR';
+  couponCode: string | null;
+  itemCount: number;
+  items: OrderItem[];
+  createdAt: string;
+  canCancel: boolean;
+  canReturn: boolean;
+}
+
+export interface OrderDetail extends OrderSummary {
+  shippingAddress: Omit<Address, 'id' | 'createdAt' | 'isDefault'>;
+  reservationExpiresAt: string | null;
+  paidAt: string | null;
+  deliveredAt: string | null;
+  cancelledAt: string | null;
+  history: { from: OrderStatus | null; to: OrderStatus; actor: 'customer' | 'admin' | 'system'; reason: string | null; at: string }[];
+  payment: Payment | null;
+  return: { status: 'requested' | 'approved' | 'rejected' | 'received' | 'refunded'; reason: string; adminNote: string | null; requestedAt: string; resolvedAt: string | null } | null;
+}
+
+export interface StockItem {
+  productId: string;
+  sku: string | null;
+  name: string | null;
+  onHand: number;
+  reserved: number;
+  available: number;
+  lowStockThreshold: number;
+  isLow: boolean;
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string;
+  discountType: 'percent' | 'fixed';
+  discountValue: number;
+  maxDiscountPaise: number | null;
+  minOrderPaise: number;
+  usageLimit: number | null;
+  usedCount: number;
+  perUserLimit: number | null;
+  startsAt: string | null;
+  expiresAt: string | null;
+  isActive: boolean;
+}
+
+export interface AuditLog {
+  id: string;
+  actorId: string | null;
+  actorRole: 'customer' | 'admin' | 'system';
+  action: string;
+  entityType: string;
+  entityId: string;
+  before: unknown;
+  after: unknown;
+  requestId: string | null;
+  createdAt: string;
+}
+
+export interface OutboxItem {
+  id: string;
+  aggregateType: string;
+  aggregateId: string;
+  eventType: string;
+  payload: Record<string, unknown>;
+  status: 'pending' | 'sent' | 'failed';
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+}
