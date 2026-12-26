@@ -1,0 +1,29 @@
+---
+# Source: shopsphere/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shopsphere-backend
+  labels:
+    app.kubernetes.io/name: shopsphere
+    app.kubernetes.io/instance: shopsphere
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: shopsphere-0.1.0
+data:
+  ACCESS_TOKEN_TTL_SECONDS: "900"
+  COOKIE_SECURE: "false"
+  CORS_ORIGINS: "http://shopsphere.localhost,http://shopsphere.localhost:8088"
+  DATABASE_POOL_MAX: "10"
+  HOST: "0.0.0.0"
+  JOBS_ENABLED: "true"
+  LOG_LEVEL: "info"
+  NODE_ENV: "development"
+  REFRESH_TOKEN_TTL_SECONDS: "604800"
+  RESERVATION_TTL_SECONDS: "600"
+  RETURN_WINDOW_DAYS: "7"
+  PORT: "3000"
+  REDIS_URL: redis://shopsphere-redis:6379/0
+
+

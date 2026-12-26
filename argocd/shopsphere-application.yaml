@@ -1,0 +1,34 @@
+# Apply once:  kubectl apply -f argocd/shopsphere-application.yaml
+# The repository credential is registered separately and is never committed
+# (see docs/kubernetes-deployment.md, Phase 7).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shopsphere
+  namespace: argocd
+  # No finalizer on purpose: deleting this Application leaves the workloads and data running.
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/hemaswathi2002/monolithic-devops.git
+    targetRevision: main
+    path: helm/shopsphere
+    helm:
+      releaseName: shopsphere # must match the name used in Phase 6 so the PVC is reused
+      valueFiles:
+        - values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shopsphere
+  syncPolicy:
+    automated:
+      selfHeal: true # revert manual changes made with kubectl
+      prune: false # never delete resources automatically
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

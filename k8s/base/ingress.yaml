@@ -1,0 +1,28 @@
+---
+# Source: shopsphere/templates/ingress.yaml
+# Only the frontend is exposed. It proxies /api and /docs to the backend, as in Docker Compose.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shopsphere
+  labels:
+    app.kubernetes.io/name: shopsphere
+    app.kubernetes.io/instance: shopsphere
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: shopsphere-0.1.0
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: shopsphere.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: shopsphere-frontend
+                port:
+                  number: 5173
+

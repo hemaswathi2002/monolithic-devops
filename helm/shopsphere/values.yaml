@@ -1,0 +1,97 @@
+# Defaults for a single-node K3s cluster inside WSL2 (6 GB RAM).
+# NEVER put passwords or keys in this file. They live in a Secret created outside Git
+# (see k8s/scripts/create-secret.sh).
+
+# Name of the Secret that already exists in the release namespace.
+# Required keys:  POSTGRES_USER  POSTGRES_PASSWORD  JWT_ACCESS_SECRET  PAYMENT_WEBHOOK_SECRET
+# Optional keys:  SEED_ADMIN_EMAIL  SEED_ADMIN_PASSWORD  SEED_CUSTOMER_EMAIL  SEED_CUSTOMER_PASSWORD
+# POSTGRES_PASSWORD must be URL-safe (letters, digits, - _ .) because it is embedded in DATABASE_URL.
+existingSecret: shopsphere-secrets
+
+frontend:
+  replicaCount: 1
+  image:
+    repository: shopsphere-frontend
+    tag: "0.1.0"
+    # Never: the image is imported into K3s by hand and must not be looked up on Docker Hub.
+    pullPolicy: Never
+  service:
+    port: 5173
+  env:
+    # The API proxy target is set by the chart from the backend Service.
+    VITE_USE_POLLING: "false"
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: "1", memory: 384Mi }
+
+backend:
+  replicaCount: 1
+  image:
+    repository: shopsphere-backend
+    tag: "0.1.0"
+    pullPolicy: Never
+  service:
+    port: 3000
+  # Run migrations and the idempotent development seed before the API starts.
+  # The seed refuses to run with NODE_ENV=production.
+  migrate:
+    enabled: true
+    seed: true
+  # Rendered into the backend ConfigMap. Non-secret values only.
+  env:
+    NODE_ENV: development
+    LOG_LEVEL: info
+    HOST: 0.0.0.0
+    DATABASE_POOL_MAX: "10"
+    CORS_ORIGINS: http://shopsphere.localhost,http://shopsphere.localhost:8088
+    # "false" because the Ingress serves plain HTTP. Set "true" once you add TLS.
+    COOKIE_SECURE: "false"
+    ACCESS_TOKEN_TTL_SECONDS: "900"
+    REFRESH_TOKEN_TTL_SECONDS: "604800"
+    RESERVATION_TTL_SECONDS: "600"
+    RETURN_WINDOW_DAYS: "7"
+    JOBS_ENABLED: "true"
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: "1", memory: 384Mi }
+
+postgres:
+  # Only 0 or 1. More replicas would be separate, unrelated databases.
+  replicaCount: 1
+  image:
+    repository: postgres
+    tag: 18-alpine
+    pullPolicy: IfNotPresent
+  database: shopsphere
+  service:
+    port: 5432
+  storage:
+    size: 2Gi
+    # K3s Local Path Provisioner. Note: it does not enforce the size.
+    className: local-path
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: "1", memory: 384Mi }
+
+redis:
+  # Only 0 or 1. Replicas would not share data.
+  replicaCount: 1
+  image:
+    repository: redis
+    tag: 8-alpine
+    pullPolicy: IfNotPresent
+  service:
+    port: 6379
+  # Compose uses 256mb. Lowered for the laptop; it holds only cache, locks and rate limits.
+  maxmemory: 128mb
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { cpu: 500m, memory: 192Mi }
+
+ingress:
+  enabled: true
+  className: traefik
+  # Keep a *.localhost name: the Vite dev server rejects unknown host names.
+  host: shopsphere.localhost
+  annotations: {}
+  tls: []

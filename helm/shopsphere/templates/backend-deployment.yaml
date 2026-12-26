@@ -1,0 +1,112 @@
+{{- $fullname := include "shopsphere.fullname" . }}
+{{- $secret := include "shopsphere.secretName" . }}
+{{- $image := printf "%s:%s" .Values.backend.image.repository (toString .Values.backend.image.tag) }}
+{{- /* DATABASE_URL is assembled by the kubelet from the Secret, so it is never stored anywhere.
+       The two credentials must be declared before the URL that references them. */}}
+{{- define "shopsphere.backendEnv" -}}
+- name: POSTGRES_USER
+  valueFrom:
+    secretKeyRef: { name: {{ .secret }}, key: POSTGRES_USER }
+- name: POSTGRES_PASSWORD
+  valueFrom:
+    secretKeyRef: { name: {{ .secret }}, key: POSTGRES_PASSWORD }
+- name: DATABASE_URL
+  value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@{{ .fullname }}-postgres:{{ .root.Values.postgres.service.port }}/{{ .root.Values.postgres.database }}
+- name: JWT_ACCESS_SECRET
+  valueFrom:
+    secretKeyRef: { name: {{ .secret }}, key: JWT_ACCESS_SECRET }
+- name: PAYMENT_WEBHOOK_SECRET
+  valueFrom:
+    secretKeyRef: { name: {{ .secret }}, key: PAYMENT_WEBHOOK_SECRET }
+{{- range $key := list "SEED_ADMIN_EMAIL" "SEED_ADMIN_PASSWORD" "SEED_CUSTOMER_EMAIL" "SEED_CUSTOMER_PASSWORD" }}
+- name: {{ $key }}
+  valueFrom:
+    secretKeyRef: { name: {{ $.secret }}, key: {{ $key }}, optional: true }
+{{- end }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-backend
+  labels:
+    {{- include "shopsphere.labels" (dict "root" . "component" "backend") | nindent 4 }}
+spec:
+  replicas: {{ .Values.backend.replicaCount }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "shopsphere.selectorLabels" (dict "root" . "component" "backend") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "shopsphere.selectorLabels" (dict "root" . "component" "backend") | nindent 8 }}
+      annotations:
+        # Restart the pods when the ConfigMap changes. (A Secret change needs a manual rollout restart.)
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # the "node" user in the image
+        runAsGroup: 1000
+      initContainers:
+        - name: wait-for-postgres
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+          command: ["sh", "-c", "until pg_isready -h {{ $fullname }}-postgres -p {{ .Values.postgres.service.port }}; do sleep 2; done"]
+          env:
+            # Required: UID 1000 has no passwd entry in this image, so pg_isready cannot
+            # work out a default user name and reports "no attempt" forever.
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef: { name: {{ $secret }}, key: POSTGRES_USER }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 200m, memory: 64Mi }
+        {{- if .Values.backend.migrate.enabled }}
+        - name: migrate
+          image: "{{ $image }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command: ["sh", "-c", "npm run migrate{{ if .Values.backend.migrate.seed }} && npm run seed{{ end }}"]
+          envFrom:
+            - configMapRef:
+                name: {{ $fullname }}-backend
+          env:
+            {{- include "shopsphere.backendEnv" (dict "root" . "secret" $secret "fullname" $fullname) | nindent 12 }}
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}
+        {{- end }}
+      containers:
+        - name: backend
+          image: "{{ $image }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          # One Node process without the image's file watcher, so SIGTERM reaches the app directly.
+          command: ["node", "--import", "tsx", "src/server.ts"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.backend.service.port }}
+          envFrom:
+            - configMapRef:
+                name: {{ $fullname }}-backend
+          env:
+            {{- include "shopsphere.backendEnv" (dict "root" . "secret" $secret "fullname" $fullname) | nindent 12 }}
+          startupProbe:
+            httpGet: { path: /api/v1/health/live, port: http }
+            periodSeconds: 3
+            failureThreshold: 30
+          # Liveness checks no dependencies, so a database outage does not restart the API.
+          livenessProbe:
+            httpGet: { path: /api/v1/health/live, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 3
+          # Readiness checks PostgreSQL and Redis.
+          readinessProbe:
+            httpGet: { path: /api/v1/health/ready, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}

@@ -1,0 +1,157 @@
+---
+# Source: shopsphere/templates/backend-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shopsphere-backend
+  labels:
+    app.kubernetes.io/name: shopsphere
+    app.kubernetes.io/instance: shopsphere
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: shopsphere-0.1.0
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: shopsphere
+      app.kubernetes.io/instance: shopsphere
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: shopsphere
+        app.kubernetes.io/instance: shopsphere
+        app.kubernetes.io/component: backend
+      annotations:
+        # Restart the pods when the ConfigMap changes. (A Secret change needs a manual rollout restart.)
+        checksum/config: 1ca6f3286f5bd76c479bdbdc1bd1745fa02ac26b253081ff13e523c0b6d79985
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # the "node" user in the image
+        runAsGroup: 1000
+      initContainers:
+        - name: wait-for-postgres
+          image: "postgres:18-alpine"
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "until pg_isready -h shopsphere-postgres -p 5432; do sleep 2; done"]
+          env:
+            # Required: UID 1000 has no passwd entry in this image, so pg_isready cannot
+            # work out a default user name and reports "no attempt" forever.
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: POSTGRES_USER }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 200m, memory: 64Mi }
+        - name: migrate
+          image: "shopsphere-backend:0.1.0"
+          imagePullPolicy: Never
+          command: ["sh", "-c", "npm run migrate && npm run seed"]
+          envFrom:
+            - configMapRef:
+                name: shopsphere-backend
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: POSTGRES_USER }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: POSTGRES_PASSWORD }
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@shopsphere-postgres:5432/shopsphere
+            - name: JWT_ACCESS_SECRET
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: JWT_ACCESS_SECRET }
+            - name: PAYMENT_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: PAYMENT_WEBHOOK_SECRET }
+            - name: SEED_ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: SEED_ADMIN_EMAIL, optional: true }
+            - name: SEED_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: SEED_ADMIN_PASSWORD, optional: true }
+            - name: SEED_CUSTOMER_EMAIL
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: SEED_CUSTOMER_EMAIL, optional: true }
+            - name: SEED_CUSTOMER_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: SEED_CUSTOMER_PASSWORD, optional: true }
+          resources:
+            limits:
+              cpu: "1"
+              memory: 384Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+      containers:
+        - name: backend
+          image: "shopsphere-backend:0.1.0"
+          imagePullPolicy: Never
+          # One Node process without the image's file watcher, so SIGTERM reaches the app directly.
+          command: ["node", "--import", "tsx", "src/server.ts"]
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: shopsphere-backend
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: POSTGRES_USER }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: POSTGRES_PASSWORD }
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@shopsphere-postgres:5432/shopsphere
+            - name: JWT_ACCESS_SECRET
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: JWT_ACCESS_SECRET }
+            - name: PAYMENT_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: PAYMENT_WEBHOOK_SECRET }
+            - name: SEED_ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: SEED_ADMIN_EMAIL, optional: true }
+            - name: SEED_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: SEED_ADMIN_PASSWORD, optional: true }
+            - name: SEED_CUSTOMER_EMAIL
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: SEED_CUSTOMER_EMAIL, optional: true }
+            - name: SEED_CUSTOMER_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: shopsphere-secrets, key: SEED_CUSTOMER_PASSWORD, optional: true }
+          startupProbe:
+            httpGet: { path: /api/v1/health/live, port: http }
+            periodSeconds: 3
+            failureThreshold: 30
+          # Liveness checks no dependencies, so a database outage does not restart the API.
+          livenessProbe:
+            httpGet: { path: /api/v1/health/live, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 3
+          # Readiness checks PostgreSQL and Redis.
+          readinessProbe:
+            httpGet: { path: /api/v1/health/ready, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          resources:
+            limits:
+              cpu: "1"
+              memory: 384Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+
+

@@ -1,0 +1,50 @@
+{{- if gt (int .Values.redis.replicaCount) 1 }}
+{{- fail "redis.replicaCount must be 0 or 1: replicas would not share locks or rate limits" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "shopsphere.fullname" . }}-redis
+  labels:
+    {{- include "shopsphere.labels" (dict "root" . "component" "redis") | nindent 4 }}
+spec:
+  replicas: {{ .Values.redis.replicaCount }}
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "shopsphere.selectorLabels" (dict "root" . "component" "redis") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "shopsphere.selectorLabels" (dict "root" . "component" "redis") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999 # the "redis" user in the image
+        runAsGroup: 1000
+      containers:
+        - name: redis
+          image: "{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"
+          imagePullPolicy: {{ .Values.redis.image.pullPolicy }}
+          # Same flags as docker-compose.yml: cache, locks and temporary state only, no persistence.
+          args: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "{{ .Values.redis.maxmemory }}", "--maxmemory-policy", "noeviction"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          livenessProbe:
+            tcpSocket: { port: redis }
+            periodSeconds: 15
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 10
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          resources:
+            {{- toYaml .Values.redis.resources | nindent 12 }}

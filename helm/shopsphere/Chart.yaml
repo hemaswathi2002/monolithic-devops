@@ -1,0 +1,6 @@
+apiVersion: v2
+name: shopsphere
+description: ShopSphere (React/Vite, Node.js/Fastify, PostgreSQL 18, Redis 8) for a single-node K3s cluster
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
